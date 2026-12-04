@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-04
+
+- Install Symfony Console 8.2.0 from the repository lock so local checkouts can generate shell scripts with native directory completion.
+
 ## 0.4.0 — 2026-11-23
 
 - Security: new projects default to Starter 1.2.5 instead of 1.1.8, so they include the Starter security fixes from 1.2.2 to 1.2.5. The default is pinned to the commit of tag `v1.2.5` (`b403cc0`); the run stops if the tag resolves to a different commit.
