@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 2026-12-23
+
+- Keep empty JSON objects such as `"scripts": {}` or `"allow-plugins": {}` in `composer.json`. They were written back as `[]`, which Composer rejects.
+- `project:update` leaves `composer.json` untouched when there is nothing to add, and no longer escapes umlauts and other non-ASCII characters.
+
 ## 0.4.1 — 2026-12-04
 
 - Install Symfony Console 8.2.0 from the repository lock so local checkouts can generate shell scripts with native directory completion.
