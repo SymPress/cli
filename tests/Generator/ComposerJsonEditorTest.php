@@ -113,6 +113,27 @@ final class ComposerJsonEditorTest extends TestCase
         ], $data['repositories']);
     }
 
+    public function testKeepsEmptyObjectsAndUnchangedFiles(): void
+    {
+        $projectDir = $this->temporaryDirectory();
+        $path = $projectDir . '/composer.json';
+        $json = '{"authors":[{"name":"Jörg"}],"require":{"php":"^8.5","acme/b":"*"},"scripts":{},'
+            . '"config":{"allow-plugins":{}},"keywords":[]}';
+        file_put_contents($path, $json);
+        $editor = new ComposerJsonEditor();
+
+        self::assertSame([], $editor->mergePackageReferences($projectDir, [new PackageReference('acme/b')], []));
+        self::assertSame($json, file_get_contents($path));
+
+        $changed = $editor->mergePackageReferences($projectDir, [new PackageReference('acme/a')], []);
+        self::assertSame(['acme/a'], $changed);
+        self::assertEquals(
+            json_decode(str_replace('{"php":"^8.5",', '{"php":"^8.5","acme/a":"*",', $json)),
+            json_decode((string) file_get_contents($path)),
+        );
+        self::assertStringContainsString('Jörg', (string) file_get_contents($path));
+    }
+
     private function temporaryDirectory(): string
     {
         $directory = sys_get_temp_dir() . '/sympress-cli-' . bin2hex(random_bytes(6));
