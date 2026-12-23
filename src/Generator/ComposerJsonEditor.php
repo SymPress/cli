@@ -33,9 +33,7 @@ final class ComposerJsonEditor
             return false;
         }
 
-        $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        ProjectPath::assertInside($projectDir, $path);
-        file_put_contents($path, $encoded . "\n");
+        $this->write($projectDir, $path, $data);
 
         return true;
     }
@@ -55,15 +53,16 @@ final class ComposerJsonEditor
         }
 
         $data = $this->read($path);
+        $original = $data;
         $changed = [
             ...$this->mergeMissingPackages($data, 'require', $packages),
             ...$this->mergeMissingPackages($data, 'require-dev', $devPackages),
         ];
         $this->mergeRepositories($data, [...$packages, ...$devPackages]);
 
-        $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        ProjectPath::assertInside($projectDir, $path);
-        file_put_contents($path, $encoded . "\n");
+        if ($data !== $original) {
+            $this->write($projectDir, $path, $data);
+        }
 
         return $changed;
     }
@@ -98,6 +97,38 @@ final class ComposerJsonEditor
     public function missingRepositoryUrls(string $projectDir, array $packages): array
     {
         return $this->newRepositoryUrls($this->read($projectDir . '/composer.json'), $packages);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function write(string $projectDir, string $path, array $data): void
+    {
+        $original = json_decode((string) file_get_contents($path), false, 512, JSON_THROW_ON_ERROR);
+        $encoded = json_encode(
+            $this->restoreEmptyObjects($data, $original),
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
+        ProjectPath::assertInside($projectDir, $path);
+        file_put_contents($path, $encoded . "\n");
+    }
+
+    /** Arrays cannot tell {} from [], and Composer rejects [] for "scripts" or "allow-plugins". */
+    private function restoreEmptyObjects(mixed $value, mixed $original): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+
+        if ($value === []) {
+            return $original instanceof \stdClass ? $original : $value;
+        }
+
+        $originals = (array) $original;
+
+        foreach ($value as $key => $child) {
+            $value[$key] = $this->restoreEmptyObjects($child, $originals[$key] ?? null);
+        }
+
+        return $value;
     }
 
     /**
@@ -174,7 +205,9 @@ final class ComposerJsonEditor
             $changed[] = $package->name;
         }
 
-        ksort($data[$section]);
+        if ($changed !== []) {
+            ksort($data[$section]);
+        }
 
         return $changed;
     }
